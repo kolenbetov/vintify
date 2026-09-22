@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Vinted Toolkit",
+  "version": "1.0.0",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.vinted.com/*",
+        "https://www.vinted.co.uk/*",
+        "https://www.vinted.de/*",
+        "https://www.vinted.pl/*",
+        "https://www.vinted.fr/*"
+      ],
+      "js": [
+        "src/content/main.tsx"
+      ]
+    }
+  ],
+  "background": {
+    "service_worker": "src/background/index.ts",
+    "type": "module"
+  }
+}
