@@ -34,6 +34,7 @@ export default function Widget() {
   }, [onProfilePage])
 
   async function handleRelistClick() {
+    // TODO implement relit for multiple items
     const itemId = selectedItemIds.values().next().value
     
     if (itemId) {

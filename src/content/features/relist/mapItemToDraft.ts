@@ -3,10 +3,6 @@ import type { VintedItemResponse, CreateItemPayload } from '../../types'
 export function mapItemToDraftPayload(item: VintedItemResponse): CreateItemPayload {
     const uploadSessionId = crypto.randomUUID()
 
-    console.log('Item data: ', item)
-    console.log('Item price: ', item.price)
-    console.log('Item currency: ', item.currency)
-
     return {
         draft: {
             id: null,
@@ -24,7 +20,7 @@ export function mapItemToDraftPayload(item: VintedItemResponse): CreateItemPaylo
             package_size_id: item.package_size_id,
             shipment_prices: { domestic: null, international: null },
             color_ids: buildColorIds(item),
-            assigned_photos: [], // TODO: wire up once photo upload flow is built
+            assigned_photos: [],
             measurement_length: item.measurement_length ?? null,
             measurement_width: item.measurement_width ?? null,
             item_attributes: item.item_attributes ?? [],
