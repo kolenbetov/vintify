@@ -7,6 +7,7 @@ export interface MenuItem {
 export const menuItems: MenuItem[] = [
   { id: 'create', label: 'Create Listing', group: 'listings' },
   { id: 'edit', label: 'Edit Listing', group: 'listings' },
+  { id: 'generate-item-description', label: 'Generate Item Description', group: 'listings' },
   { id: 'insights', label: 'Item Insights', group: 'listings' },
   { id: 'export', label: 'Export Listings', group: 'listings' },
   { id: 'sales-report', label: 'Sales Report', group: 'reports' },

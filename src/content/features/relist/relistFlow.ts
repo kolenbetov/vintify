@@ -1,4 +1,4 @@
-import { createItem, getItem, deleteItem } from '../../api/itemsActions'
+import { createItem, getItem } from '../../api/itemsActions'
 import { uploadAllPhotos } from '../../api/photos'
 import { mapItemToDraftPayload } from './mapItemToDraft'
 
