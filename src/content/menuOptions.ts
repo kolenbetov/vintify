@@ -1,7 +1,7 @@
 export interface MenuItem {
   id: string
   label: string
-  group: 'listings' | 'reports' | 'alerts'
+  group: 'listings' | 'drafts' |'reports' | 'alerts'
 }
 
 export const menuItems: MenuItem[] = [
@@ -17,6 +17,7 @@ export const menuItems: MenuItem[] = [
 
 export const groupLabels: Record<MenuItem['group'], string> = {
   listings: 'Listings',
+  drafts: 'Drafts',
   reports: 'Reports',
   alerts: 'Alerts',
 }

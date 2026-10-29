@@ -254,8 +254,20 @@
   color: white;
 }
 
+.danger-button {
+  background: #d92d20;
+  color: white;
+}
+
 .secondary-button {
   background: #f4f4f4;
+  color: #222;
+}
+
+.confirmation-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
   color: #222;
 }
 

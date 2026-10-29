@@ -3,6 +3,7 @@ import { getCookie, getCsrfToken } from './auth'
 // const CREATE_NEW_ITEM_URL = 'https://www.vinted.pl/api/v2/item_upload/items'
 const CREATE_DRAFT_ITEM_URL = 'https://www.vinted.pl/api/v2/item_upload/drafts'
 const DELETE_ITEM_URL = 'https://www.vinted.pl/api/v2/items'
+const DELETE_DRAFT_URL = 'https://www.vinted.pl/api/v2/item_upload/drafts'
 const RETRIEVE_ITEM_URL = 'https://www.vinted.pl/api/v2/item_upload/items'
 
 export async function createItem(payload: unknown) {
@@ -53,6 +54,32 @@ export async function deleteItem(itemId: string) {
   if (!response.ok) {
     const errorText = await response.text()
     throw new Error(`Delete failed: ${response.status}, ${errorText}`)
+  }
+
+  return response.json()
+}
+
+export async function deleteDraft(itemId: string) {
+  const csrfToken = getCsrfToken()
+  const anonId = getCookie('anon_id')
+
+  if (!csrfToken || !anonId) {
+    throw new Error('Missing Vinted auth context for draft deletion')
+  }
+
+  const response = await fetch(`${DELETE_DRAFT_URL}/${itemId}`, {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-csrf-token': csrfToken,
+      'x-anon-id': anonId,
+    },
+  })
+
+  if (!response.ok) {
+    const errorText = await response.text()
+    throw new Error(`Delete draft failed: ${response.status}, ${errorText}`)
   }
 
   return response.json()

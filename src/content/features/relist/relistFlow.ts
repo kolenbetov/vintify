@@ -45,8 +45,6 @@ export async function relistItem(
   const itemResponse = await getItem(itemId)
   const payload = mapItemToDraftPayload(itemResponse.item)
 
-  console.log('Relist options selected:', options)
-
   const photoEditOptions = {
     ...(options.rotate ? { rotateAngle: options.rotateAngle } : {}),
     ...(options.flip ? { flip: true } : {}),
@@ -72,12 +70,10 @@ export async function relistItem(
 
   const result = await createItem(payload)
 
-  if (result.draft?.id) {
-    console.log(`Draft created with ID: ${result.draft.id}`)
+  if (!result.draft?.id) {
     // TODO for now do not delete existing item automatically
     // deleteItem(itemId)
-  } else {
-    console.error('Failed to create draft')
+    return result
   }
 
   return result
