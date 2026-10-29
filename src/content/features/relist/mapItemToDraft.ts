@@ -38,6 +38,11 @@ function buildColorIds(item: VintedItemResponse): number[] {
 }
 
 function convertPriceToInteger(price: { amount: string }): number {
-    console.log('Price: ', price)
-    return Math.round(parseFloat(price.amount) * 100)
+    const parsed = Number.parseFloat(price.amount)
+
+    if (!Number.isFinite(parsed)) {
+        return 0
+    }
+
+    return Number(parsed.toFixed(2))
 }
