@@ -105,6 +105,7 @@ export default function Widget() {
 
     try {
       await relistItem(itemId, relistOptions)
+      window.location.reload()
     } finally {
       setIsRelisting(false)
       setRelistOptions(defaultRelistOptions)
@@ -127,6 +128,7 @@ export default function Widget() {
       }
 
       setSelectedItemIds(new Set())
+      window.location.reload()
     } finally {
       setIsDeleting(false)
     }
