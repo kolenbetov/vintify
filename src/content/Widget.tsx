@@ -6,6 +6,7 @@ import { isOnProfilePage } from './utils/pageContext'
 import { injectCheckboxes } from './relist/injectCheckboxes'
 import { DeleteModal } from './relist/DeleteModal'
 import { RelistModal } from './relist/RelistModal'
+import { SoldItemsModal, type SoldItem } from './SoldItemsModal'
 import {
   defaultRelistOptions,
   relistItem,
@@ -13,7 +14,7 @@ import {
   type RelistOptions,
 } from './features/relist/relistFlow'
 import { clampPhotoEditValue, photoEditLimits } from './features/relist/editLimits'
-import { deleteDraft, deleteItem } from './api/itemsActions'
+import { deleteDraft, deleteItem, fetchSoldItems } from './api/itemsActions'
 
 export default function Widget() {
   const [isOpen, setIsOpen] = useState(false)
@@ -21,6 +22,9 @@ export default function Widget() {
   const [deleteTarget, setDeleteTarget] = useState<'listing' | 'draft'>('listing')
   const [isRelisting, setIsRelisting] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isFetchingSoldItems, setIsFetchingSoldItems] = useState(false)
+  const [isSoldItemsModalOpen, setIsSoldItemsModalOpen] = useState(false)
+  const [soldItems, setSoldItems] = useState<SoldItem[]>([])
   const [isRelistModalOpen, setIsRelistModalOpen] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [relistOptions, setRelistOptions] = useState<RelistOptions>(defaultRelistOptions)
@@ -134,6 +138,27 @@ export default function Widget() {
     }
   }
 
+  async function handleFetchSoldItems() {
+    setIsSoldItemsModalOpen(true)
+    setIsFetchingSoldItems(true)
+    setSoldItems([])
+
+    try {
+      const response = await fetchSoldItems()
+      const orders = Array.isArray(response?.my_orders)
+        ? (response.my_orders as SoldItem[])
+        : []
+
+      setSoldItems(orders)
+    } catch (error) {
+      console.error('Sold items request failed:', error)
+      setSoldItems([])
+      window.alert(error instanceof Error ? error.message : 'Sold items request failed')
+    } finally {
+      setIsFetchingSoldItems(false)
+    }
+  }
+
   return (
     <>
       <button
@@ -192,6 +217,13 @@ export default function Widget() {
             </div>
             <div className="menu-group">
               <div className="menu-group-label">{groupLabels.reports}</div>
+              <button
+                className="menu-item"
+                onClick={handleFetchSoldItems}
+                disabled={isFetchingSoldItems}
+              >
+                {isFetchingSoldItems ? 'Loading sold items...' : 'See sold items'}
+              </button>
             </div>
             <div className="menu-group">
               <div className="menu-group-label">{groupLabels.alerts}</div>
@@ -215,6 +247,13 @@ export default function Widget() {
         target={deleteTarget}
         onClose={() => setIsDeleteModalOpen(false)}
         onConfirm={handleConfirmDelete}
+      />
+
+      <SoldItemsModal
+        isOpen={isSoldItemsModalOpen}
+        isLoading={isFetchingSoldItems}
+        orders={soldItems}
+        onClose={() => setIsSoldItemsModalOpen(false)}
       />
 
       {(isRelisting || isDeleting) && (
