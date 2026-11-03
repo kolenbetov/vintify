@@ -13,7 +13,7 @@ import {
   type RelistOptions,
 } from './features/relist/relistFlow'
 import { clampPhotoEditValue, photoEditLimits } from './features/relist/editLimits'
-import { deleteDraft, deleteItem } from './api/itemsActions'
+import { deleteDraft, deleteItem, getItemStats } from './api/itemsActions'
 
 export default function Widget() {
   const [isOpen, setIsOpen] = useState(false)
@@ -134,6 +134,29 @@ export default function Widget() {
     }
   }
 
+  async function handleCheckItemStats() {
+    const itemId = selectedItemIds.values().next().value
+
+    console.log('Widget: check item stats click', {
+      isOnProfilePage: onProfilePage,
+      selectedItemIds: [...selectedItemIds],
+      itemId,
+      hasSelectedItem: selectedItemIds.size > 0,
+    })
+
+    if (!itemId) {
+      console.warn('Widget: no selected item for item stats lookup')
+      return
+    }
+
+    try {
+      const stats = await getItemStats(itemId)
+      console.log('Widget: item stats response', stats)
+    } catch (error) {
+      console.error('Widget: failed to fetch item stats', error)
+    }
+  }
+
   return (
     <>
       <button
@@ -159,6 +182,13 @@ export default function Widget() {
           <div className="panel-body">
             <div className="menu-group">
               <div className="menu-group-label">{groupLabels.listings}</div>
+              <button
+                className="menu-item"
+                onClick={handleCheckItemStats}
+                disabled={!onProfilePage || selectedItemIds.size === 0}
+              >
+                {'Check Item Stats'}
+              </button>
               <button
                 className="menu-item"
                 onClick={() => setIsRelistModalOpen(true)}

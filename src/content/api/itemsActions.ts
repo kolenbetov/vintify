@@ -108,4 +108,21 @@ export async function getItem(itemId: string) {
   }
 
   return response.json()
+}
+
+export async function getItemStats(itemId: string) {
+  console.log('Content script: calling background for item stats', itemId)
+
+  const response = await chrome.runtime.sendMessage({
+    type: 'ITEM_STATS_FETCH',
+    itemId,
+  })
+
+  console.log('Content script: background response', response)
+
+  if (!response?.ok) {
+    throw new Error(response?.error ?? 'Unknown error while fetching item stats')
+  }
+
+  return response.result
 } 
