@@ -14,6 +14,7 @@ import {
 } from './features/relist/relistFlow'
 import { clampPhotoEditValue, photoEditLimits } from './features/relist/editLimits'
 import { deleteDraft, deleteItem } from './api/itemsActions'
+import { getAccessState, getExtPayUser, openExtPayCheckout, type PaidAccessState } from './premium'
 
 export default function Widget() {
   const [isOpen, setIsOpen] = useState(false)
@@ -24,6 +25,7 @@ export default function Widget() {
   const [isRelistModalOpen, setIsRelistModalOpen] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [relistOptions, setRelistOptions] = useState<RelistOptions>(defaultRelistOptions)
+  const [accessState, setAccessState] = useState<PaidAccessState | null>(null)
 
   useRouteChange()
   const onProfilePage = isOnProfilePage()
@@ -95,6 +97,38 @@ export default function Widget() {
     setRelistOptions(defaultRelistOptions)
   }
 
+  if (!accessState) {
+    return (
+      <div className="panel">
+        <div className="panel-header">Vinted Toolkit</div>
+        <div className="panel-body">
+          <div className="menu-group">
+            <div className="menu-group-label">Checking access…</div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!accessState.canUse) {
+    return (
+      <div className="panel">
+        <div className="panel-header">Vinted Toolkit</div>
+        <div className="panel-body">
+          <div className="menu-group">
+            <div className="menu-group-label">Subscription required</div>
+            <div className="menu-item" style={{ pointerEvents: 'none', opacity: 0.9 }}>
+              {accessState.reason}
+            </div>
+            <button className="menu-item" onClick={() => void openExtPayCheckout()}>
+              {accessState.status === 'trial' ? 'Manage subscription' : 'Upgrade access'}
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   async function handleConfirmRelist() {
     const itemId = selectedItemIds.values().next().value
 
@@ -134,6 +168,19 @@ export default function Widget() {
     }
   }
 
+  async function handleCheckItemStats() {
+    const itemId = selectedItemIds.values().next().value
+
+    if (!itemId || !relistEnabled) return
+
+    try {
+      const stats = await getItemStats(itemId)
+      console.log('Item stats response:', stats)
+    } catch (error) {
+      console.error('Failed to fetch item stats:', error)
+    }
+  }
+
   return (
     <>
       <button
@@ -159,6 +206,13 @@ export default function Widget() {
           <div className="panel-body">
             <div className="menu-group">
               <div className="menu-group-label">{groupLabels.listings}</div>
+              <button
+                className="menu-item"
+                onClick={handleCheckItemStats}
+                disabled={!relistEnabled}
+              >
+                {'Check Item Stats'}
+              </button>
               <button
                 className="menu-item"
                 onClick={() => setIsRelistModalOpen(true)}

@@ -2,6 +2,19 @@
   "manifest_version": 3,
   "name": "Vinted Toolkit",
   "version": "1.0.0",
+  "permissions": [
+    "storage",
+    "tabs",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://www.vinted.com/*",
+    "https://www.vinted.co.uk/*",
+    "https://www.vinted.de/*",
+    "https://www.vinted.pl/*",
+    "https://www.vinted.fr/*"
+  ],
   "content_scripts": [
     {
       "matches": [
