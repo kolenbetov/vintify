@@ -1,6 +1,6 @@
 import ExtPay from 'extpay'
 
-const EXTENSION_ID = (import.meta.env.VITE_EXTPAY_EXTENSION_ID as string | undefined) ?? 'your-extension-id'
+const EXTENSION_ID = 'vintify-toolkit'
 const extpay = ExtPay(EXTENSION_ID)
 
 extpay.startBackground()

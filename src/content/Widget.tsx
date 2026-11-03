@@ -30,6 +30,20 @@ export default function Widget() {
   useRouteChange()
   const onProfilePage = isOnProfilePage()
 
+  useEffect(() => {
+    let active = true;
+
+    (async () => {
+      const user = await getExtPayUser()
+      if (!active) return
+      setAccessState(getAccessState(user))
+    })()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
   const relistEnabled = onProfilePage && selectedItemIds.size > 0
   const deleteEnabled = onProfilePage && selectedItemIds.size > 0
 
@@ -168,19 +182,6 @@ export default function Widget() {
     }
   }
 
-  async function handleCheckItemStats() {
-    const itemId = selectedItemIds.values().next().value
-
-    if (!itemId || !relistEnabled) return
-
-    try {
-      const stats = await getItemStats(itemId)
-      console.log('Item stats response:', stats)
-    } catch (error) {
-      console.error('Failed to fetch item stats:', error)
-    }
-  }
-
   return (
     <>
       <button
@@ -206,13 +207,6 @@ export default function Widget() {
           <div className="panel-body">
             <div className="menu-group">
               <div className="menu-group-label">{groupLabels.listings}</div>
-              <button
-                className="menu-item"
-                onClick={handleCheckItemStats}
-                disabled={!relistEnabled}
-              >
-                {'Check Item Stats'}
-              </button>
               <button
                 className="menu-item"
                 onClick={() => setIsRelistModalOpen(true)}
