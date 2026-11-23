@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 export type SoldItem = {
   title?: string
@@ -18,14 +18,28 @@ type SoldItemsModalProps = {
   onClose: () => void
 }
 
+const monthOptions = [
+  { value: 'all', label: 'All months' },
+  { value: '1', label: 'January' },
+  { value: '2', label: 'February' },
+  { value: '3', label: 'March' },
+  { value: '4', label: 'April' },
+  { value: '5', label: 'May' },
+  { value: '6', label: 'June' },
+  { value: '7', label: 'July' },
+  { value: '8', label: 'August' },
+  { value: '9', label: 'September' },
+  { value: '10', label: 'October' },
+  { value: '11', label: 'November' },
+  { value: '12', label: 'December' },
+]
+
 export function SoldItemsModal({
   isOpen,
   isLoading,
   orders,
   onClose,
 }: SoldItemsModalProps) {
-  if (!isOpen) return null
-
   const completedOrders = orders.filter((order) => order.transaction_user_status === 'completed')
   const years = Array.from(
     new Set(
@@ -36,38 +50,18 @@ export function SoldItemsModal({
   ).sort((a, b) => b - a)
 
   const defaultYear = years[0]?.toString() ?? new Date().getFullYear().toString()
-  const monthOptions = [
-    { value: 'all', label: 'All months' },
-    { value: '1', label: 'January' },
-    { value: '2', label: 'February' },
-    { value: '3', label: 'March' },
-    { value: '4', label: 'April' },
-    { value: '5', label: 'May' },
-    { value: '6', label: 'June' },
-    { value: '7', label: 'July' },
-    { value: '8', label: 'August' },
-    { value: '9', label: 'September' },
-    { value: '10', label: 'October' },
-    { value: '11', label: 'November' },
-    { value: '12', label: 'December' },
-  ]
-
   const yearOptions = years.length > 0 ? years.map((year) => year.toString()) : [defaultYear]
-
   const [selectedYear, setSelectedYear] = useState(defaultYear)
   const [selectedMonth, setSelectedMonth] = useState('all')
+  const activeYear = yearOptions.includes(selectedYear) ? selectedYear : defaultYear
 
-  useEffect(() => {
-    if (!yearOptions.includes(selectedYear)) {
-      setSelectedYear(defaultYear)
-    }
-  }, [defaultYear, selectedYear, yearOptions])
+  if (!isOpen) return null
 
   const filteredOrders = completedOrders.filter((order) => {
     if (!order.date) return false
 
     const saleDate = new Date(order.date)
-    const isSameYear = saleDate.getFullYear().toString() === selectedYear
+    const isSameYear = saleDate.getFullYear().toString() === activeYear
     const monthIndex = saleDate.getMonth() + 1
     const isSameMonth = selectedMonth === 'all' || monthIndex.toString() === selectedMonth
 
@@ -106,7 +100,7 @@ export function SoldItemsModal({
               <div className="orders-filters">
                 <label>
                   <span>Year</span>
-                  <select value={selectedYear} onChange={(event) => setSelectedYear(event.target.value)}>
+                  <select value={activeYear} onChange={(event) => setSelectedYear(event.target.value)}>
                     {yearOptions.map((year) => (
                       <option key={year} value={year}>
                         {year}
