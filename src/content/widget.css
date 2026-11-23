@@ -239,6 +239,143 @@
   border-top: 1px solid #f0f0f0;
 }
 
+.orders-modal {
+  width: min(560px, 100%);
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.orders-modal-body {
+  max-height: calc(80vh - 150px);
+  overflow-y: auto;
+}
+
+.orders-loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 140px;
+  color: #2a2a2a;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.orders-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.orders-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: #3f3f3f;
+  font-weight: 600;
+}
+
+.orders-filters select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
+  font-size: 13px;
+  background: white;
+  color: #1f1f1f;
+}
+
+.summary-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.earnings-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: #f4fbfb;
+  border: 1px solid #dfeef0;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #1f1f1f;
+}
+
+.earnings-summary strong {
+  font-size: 16px;
+  color: #027782;
+}
+
+.orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.order-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 8px;
+  border: 1px solid #ececec;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.order-image {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #f5f5f5;
+  flex-shrink: 0;
+}
+
+.order-image-placeholder {
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #eef9fa, #dff1f3);
+  border: 1px solid #d4eaf0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  color: #0a7d86;
+  flex-shrink: 0;
+}
+
+.order-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.order-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #1b1b1b;
+  margin-bottom: 3px;
+}
+
+.order-date,
+.order-price {
+  font-size: 12px;
+  color: #5f5f5f;
+}
+
+.order-price {
+  margin-top: 4px;
+  font-weight: 600;
+  color: #027782;
+}
+
 .primary-button,
 .secondary-button {
   border: none;
