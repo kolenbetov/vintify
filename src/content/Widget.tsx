@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import vInspiredMark from '../assets/v-inspired-mark.svg'
+import vInspiredMark from '../assets/v-inspired-icon.svg'
 import { groupLabels } from './menuOptions'
 import { useRouteChange } from './hooks/useRouteChange'
 import { isOnProfilePage } from './utils/pageContext'
@@ -171,7 +171,7 @@ export default function Widget() {
         ) : (
           <img
             className="toggle-v-logo"
-            src={vInspiredMark}
+            src={chrome.runtime.getURL(vInspiredMark.replace(/^\//, ''))}
             alt=""
             aria-hidden="true"
           />

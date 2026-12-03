@@ -9,9 +9,9 @@
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: #027782;
-  color: white;
-  border: none;
+  background: white;
+  color: #027782;
+  border: 3px solid #027782;
   cursor: pointer;
   z-index: 999999;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);

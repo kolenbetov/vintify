@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Data-use disclosure for the Vintify Toolkit browser extension.">
+    <title>Data use — vintify toolkit</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./">vintify toolkit</a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="./">Home</a>
+        <a href="./privacy.html">Privacy</a>
+        <a href="./data-use.html" aria-current="page">Data use</a>
+      </nav>
+    </header>
+
+    <main class="page-content">
+      <p class="eyebrow">Before using the extension</p>
+      <h1>Data use disclosure</h1>
+      <p>
+        Vintify Toolkit works on supported Vinted pages. It reads listing content and identifiers
+        from the current page to show listing tools. When you choose a feature, it may use your
+        Vinted session to request or change information on Vinted.
+      </p>
+
+      <section>
+        <h2>What the extension handles</h2>
+        <ul>
+          <li>Listing details and photo references, used to prepare a relisting draft.</li>
+          <li>Vinted session cookies, a CSRF token, and an anonymous identifier, used to authenticate requests to Vinted.</li>
+          <li>Completed-order details, including prices and dates, when you request the sold-items summary.</li>
+          <li>Subscription billing records handled through Stripe, as described in the <a href="./privacy.html">privacy policy</a>.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Where it goes</h2>
+        <p>
+          Listing and order requests go directly to Vinted to provide the feature you selected.
+          Subscription payments are processed by Stripe. Vintify Toolkit does not sell Vinted
+          listing data or use it for advertising, credit decisions, or unrelated purposes.
+          See the <a href="./privacy.html">full privacy policy</a> for details.
+        </p>
+      </section>
+
+      <div class="notice">
+        <h3>About consent</h3>
+        <p>
+          This hosted page explains the data use; reading it does not itself record your consent.
+          Chrome requires any required prominent disclosure and affirmative consent to be shown
+          inside the extension before the relevant data is handled. The extension needs its own
+          in-product consent step; this page is not a substitute for that step.
+        </p>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <span>vintify toolkit</span>
+        <span><a href="./">Home</a> &nbsp;·&nbsp; <a href="./privacy.html">Privacy policy</a></span>
+      </div>
+    </footer>
+  </body>
+</html>
