@@ -79,6 +79,7 @@ function parseLastMessageOffer(conversation?: InboxConversation) {
     return { sellerProposal: null, buyerProposal: null }
   }
 
+  // TODO: Add localized offer-phrase detection; buyer-offer classification currently recognizes Polish wording only.
   const isSellerOffer = /^([\d\s.,]+)\s*(?:zł|PLN)$/i.test(content)
   const isBuyerOffer = /zgodzisz się na sprzedaż za/i.test(content)
   if (!isSellerOffer && !isBuyerOffer) {
@@ -303,12 +304,15 @@ async function fetchNotificationsPage(page: number, perPage: number) {
     throw new Error(`Notifications request failed: ${response.status}, ${errorText}`)
   }
 
-  return (await response.json()) as NotificationsResponse
+  const payload = await response.json()
+  if (!payload || !Array.isArray(payload.notifications)) {
+    throw new Error('Notifications response did not contain a notifications array')
+  }
+
+  return payload as NotificationsResponse
 }
 
 export async function fetchRecentlyLikedItems() {
   const response = await fetchNotificationsPage(1, MAX_RECENT_LIKE_NOTIFICATIONS)
-  const notifications = Array.isArray(response.notifications) ? response.notifications : []
-
-  return buildRecentlyLikedItems(notifications)
+  return buildRecentlyLikedItems(response.notifications ?? [])
 }

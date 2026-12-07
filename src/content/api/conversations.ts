@@ -13,7 +13,7 @@ const INBOX_URL = `${MESSAGING_BASE_URL}/inbox`
 const INQUIRIES_URL = `${MESSAGING_BASE_URL}/inquiries`
 const CONVERSATIONS_URL = `${MESSAGING_BASE_URL}/conversations`
 const INBOX_CACHE_TTL_MS = 60_000
-const DEFAULT_LIKE_REPLY = 'Cześć! Jeśli masz jakieś pytania dotyczące przedmiotu, chętnie odpowiem. Mogę też szybko nadać paczkę!'
+// const DEFAULT_LIKE_REPLY = 'Cześć! Jeśli masz jakieś pytania dotyczące przedmiotu, chętnie odpowiem. Mogę też szybko nadać paczkę!'
 
 let cachedInbox: InboxResponse | null = null
 let cachedInboxAt = 0
@@ -245,46 +245,46 @@ export function getRecentLikeTargets(notifications: LikeNotification[], limit = 
     })
 }
 
-export async function sendReplyToLastLikes({
-  limit = 5,
-  message = DEFAULT_LIKE_REPLY,
-}: {
-  limit?: number
-  message?: string
-} = {}) {
-  const notifications = await fetchRecentLikedNotifications(limit * 4)
-  const targets = getRecentLikeTargets(notifications, limit)
+// export async function sendReplyToLastLikes({
+//   limit = 5,
+//   message = DEFAULT_LIKE_REPLY,
+// }: {
+//   limit?: number
+//   message?: string
+// } = {}) {
+//   const notifications = await fetchRecentLikedNotifications(limit * 4)
+//   const targets = getRecentLikeTargets(notifications, limit)
 
-  if (targets.length === 0) {
-    throw new Error('No recent likes found to reply to')
-  }
+//   if (targets.length === 0) {
+//     throw new Error('No recent likes found to reply to')
+//   }
 
-  const results: Array<{ itemId: string; receiverId: string; status: 'sent' | 'skipped' | 'error'; error?: string }> = []
+//   const results: Array<{ itemId: string; receiverId: string; status: 'sent' | 'skipped' | 'error'; error?: string }> = []
 
-  for (const target of targets) {
-    try {
-      await sendFirstMessageToLikedItem({
-        itemId: target.itemId,
-        receiverId: target.receiverId,
-        message,
-      })
+//   for (const target of targets) {
+//     try {
+//       await sendFirstMessageToLikedItem({
+//         itemId: target.itemId,
+//         receiverId: target.receiverId,
+//         message,
+//       })
 
-      results.push({
-        itemId: target.itemId,
-        receiverId: target.receiverId,
-        status: 'sent',
-      })
-    } catch (error) {
-      results.push({
-        itemId: target.itemId,
-        receiverId: target.receiverId,
-        status: 'error',
-        error: error instanceof Error ? error.message : 'Unknown error',
-      })
-    }
-  }
+//       results.push({
+//         itemId: target.itemId,
+//         receiverId: target.receiverId,
+//         status: 'sent',
+//       })
+//     } catch (error) {
+//       results.push({
+//         itemId: target.itemId,
+//         receiverId: target.receiverId,
+//         status: 'error',
+//         error: error instanceof Error ? error.message : 'Unknown error',
+//       })
+//     }
+//   }
 
-  return results
-}
+//   return results
+// }
 
-export { DEFAULT_LIKE_REPLY }
+// export { DEFAULT_LIKE_REPLY }

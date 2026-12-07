@@ -82,6 +82,7 @@ export function LikedItemsModal({
   function closeModal() {
     likeRequestIdRef.current += 1
     setSelectedItemId(null)
+    setLoadedLikes({})
     setIsLoadingLikes(false)
     setLikesError(null)
     onClose()
