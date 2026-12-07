@@ -2,6 +2,8 @@ import { clampPhotoEditValue } from '../features/relist/editLimits'
 import type { VintedPhoto } from './../types'
 import { getCookie, getCsrfToken } from './auth'
 
+const PHOTO_UPLOAD_URL = 'https://www.vinted.pl/api/v2/photos'
+
 /**
  * Downloads the original photo's image bytes from Vinted's CDN.
  */
@@ -29,7 +31,7 @@ async function uploadPhoto(
   formData.append('photo[temp_uuid]', crypto.randomUUID())
 
   if (csrfToken && anonId) {
-  const response = await fetch('https://www.vinted.pl/api/v2/photos', {
+  const response = await fetch(PHOTO_UPLOAD_URL, {
     method: 'POST',
     credentials: 'include',
     headers: {

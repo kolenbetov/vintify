@@ -7,7 +7,7 @@ import { injectCheckboxes } from './relist/injectCheckboxes'
 import { DeleteModal } from './relist/DeleteModal'
 import { RelistModal } from './relist/RelistModal'
 import { SoldItemsModal, type SoldItem } from './SoldItemsModal'
-import { LikedItemsModal, type LikedByUser, type RecentlyLikedItem } from './LikedItemsModal'
+import { LikedItemsModal } from './LikedItemsModal'
 import {
   defaultRelistOptions,
   relistItem,
@@ -18,6 +18,7 @@ import { clampPhotoEditValue, photoEditLimits } from './features/relist/editLimi
 import { deleteDraft, deleteItem, fetchSoldItems } from './api/itemsActions'
 import { fetchLikedUserDetails, fetchRecentlyLikedItems } from './api/likedItems'
 import { getInbox } from './api/conversations'
+import type { LikedByUser, RecentlyLikedItem } from './types/likedItems'
 
 export default function Widget() {
   const [isOpen, setIsOpen] = useState(false)

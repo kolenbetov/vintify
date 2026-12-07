@@ -1,82 +1,23 @@
 import { getCookie, getCsrfToken } from './auth'
+import type {
+  ConversationDetails,
+  InboxResponse,
+  InquiryResponse,
+  SendFirstMessageToLikedItemInput,
+} from '../types/conversations'
+import type { LikeNotification } from '../types/likedItems'
+import { VINTED_NOTIFICATIONS_URL, VINTED_WEB_ORIGIN } from './urls'
 
 const MESSAGING_BASE_URL = 'https://api.vinted.pl/messaging/main'
+const INBOX_URL = `${MESSAGING_BASE_URL}/inbox`
+const INQUIRIES_URL = `${MESSAGING_BASE_URL}/inquiries`
+const CONVERSATIONS_URL = `${MESSAGING_BASE_URL}/conversations`
+const INBOX_CACHE_TTL_MS = 60_000
 const DEFAULT_LIKE_REPLY = 'Cześć! Jeśli masz jakieś pytania dotyczące przedmiotu, chętnie odpowiem. Mogę też szybko nadać paczkę!'
 
-type InquiryResponse = {
-  conversation_id: string
-  inquiry_id?: string
-  transaction_id?: string
-}
-
-type ConversationDetails = {
-  id?: string
-  conversation_id?: string
-  messages?: unknown[]
-  opposite_users?: Array<{
-    data?: {
-      id?: string | number
-      login_name?: string
-      location_description?: string
-      photo?: {
-        url?: string
-      }
-    }
-  }>
-  [key: string]: unknown
-}
-
-export type InboxConversation = {
-  id: string
-  conversation_type?: string
-  created_at?: string
-  data?: {
-    inventory_items?: Array<{
-      id?: string | number
-    }>
-  }
-  last_message?: {
-    created_at?: string
-    data?: {
-      content?: string
-      is_thread_event?: boolean
-    }
-    sender_id?: string | number
-    message_type?: string
-  }
-  opposite_users?: Array<{
-    data?: {
-      id?: string | number
-      login_name?: string
-      location_description?: string
-      last_logged_in_at?: string
-      photo?: {
-        url?: string
-      } | null
-    }
-  }>
-}
-
-export type InboxResponse = {
-  conversations?: InboxConversation[]
-  pagination?: {
-    has_next?: boolean
-    next_cursor?: string
-  }
-}
-
-type LikeNotification = {
-  id?: string | number
-  entry_type?: string | number
-  subject_id?: string | number
-  user_id?: string | number
-  user?: {
-    id?: string | number
-  }
-  link?: string
-  body?: string
-  [key: string]: unknown
-}
+let cachedInbox: InboxResponse | null = null
+let cachedInboxAt = 0
+let inboxRequest: Promise<InboxResponse> | null = null
 
 function getMessagingHeaders() {
   const csrfToken = getCsrfToken()
@@ -94,11 +35,20 @@ function getMessagingHeaders() {
   }
 }
 
-export async function getInbox(): Promise<InboxResponse> {
-  const response = await fetch(`${MESSAGING_BASE_URL}/inbox`, {
+function getMessagingReadHeaders() {
+  const anonId = getCookie('anon_id')
+
+  return {
+    Accept: 'application/json, text/plain, */*',
+    ...(anonId ? { 'x-anon-id': anonId } : {}),
+  }
+}
+
+async function fetchInbox(): Promise<InboxResponse> {
+  const response = await fetch(INBOX_URL, {
     method: 'GET',
     credentials: 'include',
-    headers: getMessagingHeaders(),
+    headers: getMessagingReadHeaders(),
   })
 
   if (!response.ok) {
@@ -109,10 +59,28 @@ export async function getInbox(): Promise<InboxResponse> {
   return (await response.json()) as InboxResponse
 }
 
+export async function getInbox(): Promise<InboxResponse> {
+  const now = Date.now()
+  if (cachedInbox && now - cachedInboxAt < INBOX_CACHE_TTL_MS) return cachedInbox
+  if (inboxRequest) return inboxRequest
+
+  const request = fetchInbox()
+  inboxRequest = request
+
+  try {
+    const inbox = await request
+    cachedInbox = inbox
+    cachedInboxAt = Date.now()
+    return inbox
+  } finally {
+    if (inboxRequest === request) inboxRequest = null
+  }
+}
+
 export async function createInquiry(itemIds: Array<string | number>, receiverId: string | number) {
   const headers = getMessagingHeaders()
 
-  const response = await fetch(`${MESSAGING_BASE_URL}/inquiries`, {
+  const response = await fetch(INQUIRIES_URL, {
     method: 'POST',
     credentials: 'include',
     headers,
@@ -131,12 +99,10 @@ export async function createInquiry(itemIds: Array<string | number>, receiverId:
 }
 
 export async function getConversation(conversationId: string) {
-  const headers = getMessagingHeaders()
-
-  const response = await fetch(`${MESSAGING_BASE_URL}/conversations/${conversationId}`, {
+  const response = await fetch(`${CONVERSATIONS_URL}/${conversationId}`, {
     method: 'GET',
     credentials: 'include',
-    headers,
+    headers: getMessagingReadHeaders(),
   })
 
   if (!response.ok) {
@@ -153,7 +119,7 @@ export async function sendConversationReply(
 ) {
   const headers = getMessagingHeaders()
 
-  const response = await fetch(`${MESSAGING_BASE_URL}/conversations/${conversationId}/replies`, {
+  const response = await fetch(`${CONVERSATIONS_URL}/${conversationId}/replies`, {
     method: 'POST',
     credentials: 'include',
     headers,
@@ -168,15 +134,7 @@ export async function sendConversationReply(
   return response.json()
 }
 
-export async function sendFirstMessageToLikedItem({
-  itemId,
-  receiverId,
-  message,
-}: {
-  itemId: string | number
-  receiverId: string | number
-  message: string
-}) {
+export async function sendFirstMessageToLikedItem({ itemId, receiverId, message }: SendFirstMessageToLikedItemInput) {
   const inquiry = await createInquiry([itemId], receiverId)
   const conversationId = inquiry.conversation_id
 
@@ -199,13 +157,40 @@ export async function sendFirstMessageToLikedItem({
 function extractItemIdFromLink(link: string | undefined): string | null {
   if (!link) return null
 
-  const match = link.match(/\/items\/(\d+)/)
-  return match ? match[1] : null
+  try {
+    const url = new URL(link, VINTED_WEB_ORIGIN)
+    return url.searchParams.get('item_id') ?? url.pathname.match(/\/items\/(\d+)/)?.[1] ?? null
+  } catch {
+    return link.match(/\/items\/(\d+)/)?.[1] ?? null
+  }
+}
+
+function extractLikerIdFromLink(link: string | undefined): string | null {
+  if (!link) return null
+
+  try {
+    const url = new URL(link, VINTED_WEB_ORIGIN)
+    return url.searchParams.get('user_id') ?? url.searchParams.get('offering_id')
+  } catch {
+    return null
+  }
+}
+
+function isLikeNotification(notification: LikeNotification) {
+  const link = notification.link ?? ''
+  const body = (notification.body ?? '').toLowerCase()
+
+  return Boolean(notification.subject_id ?? extractItemIdFromLink(link)) && (
+    String(notification.entry_type) === '20' ||
+    /\/want_it(?:\/|\?|$)/i.test(link) ||
+    body.includes('do swoich ulubionych') ||
+    /added .+ to (?:their|his|her) favorites/.test(body)
+  )
 }
 
 function normalizeNotification(notification: LikeNotification) {
   const subjectId = notification.subject_id ?? extractItemIdFromLink(notification.link)
-  const receiverId = notification.user_id ?? notification.user?.id
+  const receiverId = extractLikerIdFromLink(notification.link)
 
   return {
     subjectId: subjectId ? String(subjectId) : null,
@@ -217,60 +202,38 @@ function normalizeNotification(notification: LikeNotification) {
 }
 
 export async function fetchRecentLikedNotifications(limit = 20): Promise<LikeNotification[]> {
-  const headers = getMessagingHeaders()
-  const endpoints = [
-    `https://www.vinted.pl/api/v2/notifications?limit=${limit}`,
-    `https://www.vinted.pl/api/v2/notifications?per_page=${limit}`,
-    `https://www.vinted.pl/api/v2/notifications`,
-  ]
+  const anonId = getCookie('anon_id')
+  const query = new URLSearchParams({ page: '1', per_page: String(limit) })
+  const response = await fetch(
+    `${VINTED_NOTIFICATIONS_URL}?${query}`,
+    {
+      method: 'GET',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json, text/plain, */*',
+        ...(anonId ? { 'x-anon-id': anonId } : {}),
+      },
+    },
+  )
 
-  for (const endpoint of endpoints) {
-    try {
-      const response = await fetch(endpoint, {
-        method: 'GET',
-        credentials: 'include',
-        headers: {
-          ...headers,
-          Accept: 'application/json, text/plain, */*',
-        },
-      })
-
-      if (!response.ok) continue
-
-      const payload = await response.json()
-      const notifications = Array.isArray(payload)
-        ? payload
-        : Array.isArray(payload?.notifications)
-          ? payload.notifications
-          : Array.isArray(payload?.results)
-            ? payload.results
-            : []
-
-      if (Array.isArray(notifications)) {
-        return notifications as LikeNotification[]
-      }
-    } catch {
-      continue
-    }
+  if (!response.ok) {
+    const errorText = await response.text()
+    throw new Error(`Notifications request failed: ${response.status}, ${errorText}`)
   }
 
-  return []
+  const payload = await response.json()
+  if (!payload || !Array.isArray(payload.notifications)) {
+    throw new Error('Notifications response did not contain a notifications array')
+  }
+
+  return payload.notifications as LikeNotification[]
 }
 
 export function getRecentLikeTargets(notifications: LikeNotification[], limit = 5) {
   return notifications
     .filter((notification) => {
       const normalized = normalizeNotification(notification)
-      const text = `${normalized.body} ${normalized.link}`.toLowerCase()
-      const isLikeEvent =
-        normalized.subjectId !== null &&
-        (String(notification.entry_type) === '2' ||
-          String(notification.entry_type) === '4' ||
-          text.includes('liked') ||
-          text.includes('want_it') ||
-          text.includes('want it'))
-
-      return isLikeEvent && normalized.receiverId !== null
+      return isLikeNotification(notification) && normalized.receiverId !== null
     })
     .slice(0, limit)
     .map((notification) => {

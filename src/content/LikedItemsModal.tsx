@@ -1,49 +1,10 @@
-import { useState } from 'react'
-
-export type LikePriceProposal = {
-  amount: string | number
-  currency_code: string
-  date?: string
-}
-
-export type LikedByUser = {
-  id: string | number
-  name: string
-  vinted_user_id?: string | null
-  notification_link?: string | null
-  rating?: number | null
-  feedback_count?: number | null
-  has_reviews?: boolean | null
-  location?: string | null
-  photo_url?: string | null
-  last_online_at?: string | null
-  liked_at: string
-  conversation_status?: 'not_checked' | 'not_found' | 'checked'
-  profile_lookup_error?: string | null
-  seller_proposal?: LikePriceProposal | null
-  buyer_proposal?: LikePriceProposal | null
-}
-
-export type RecentlyLikedItem = {
-  id: string | number
-  title: string
-  photo_url?: string | null
-  price?: {
-    amount: string | number
-    currency_code: string
-  }
-  likes: LikedByUser[]
-}
-
-type LikedItemsModalProps = {
-  isOpen: boolean
-  isLoading: boolean
-  error: string | null
-  items: RecentlyLikedItem[]
-  onClose: () => void
-  onRetry: () => Promise<RecentlyLikedItem[]>
-  onLoadItemLikes: (item: RecentlyLikedItem) => Promise<LikedByUser[]>
-}
+import { useRef, useState } from 'react'
+import type {
+  LikedByUser,
+  LikedItemsModalProps,
+  LikePriceProposal,
+  RecentlyLikedItem,
+} from './types/likedItems'
 
 function formatPrice(amount: string | number, currencyCode: string) {
   const numericAmount = Number(amount)
@@ -107,6 +68,7 @@ export function LikedItemsModal({
   const [loadedLikes, setLoadedLikes] = useState<Record<string, LikedByUser[]>>({})
   const [isLoadingLikes, setIsLoadingLikes] = useState(false)
   const [likesError, setLikesError] = useState<string | null>(null)
+  const likeRequestIdRef = useRef(0)
 
   if (!isOpen) return null
 
@@ -118,51 +80,65 @@ export function LikedItemsModal({
   })
 
   function closeModal() {
+    likeRequestIdRef.current += 1
     setSelectedItemId(null)
+    setIsLoadingLikes(false)
     setLikesError(null)
     onClose()
   }
 
+  function returnToItemList() {
+    likeRequestIdRef.current += 1
+    setSelectedItemId(null)
+    setIsLoadingLikes(false)
+    setLikesError(null)
+  }
+
   async function handleSelectItem(item: RecentlyLikedItem) {
+    const requestId = ++likeRequestIdRef.current
     setSelectedItemId(item.id)
     setLikesError(null)
 
-    if (loadedLikes[String(item.id)]) return
+    if (loadedLikes[String(item.id)]) {
+      setIsLoadingLikes(false)
+      return
+    }
 
     setIsLoadingLikes(true)
     try {
       const details = await onLoadItemLikes(item)
+      if (requestId !== likeRequestIdRef.current) return
+
       setLoadedLikes((previous) => ({
         ...previous,
         [String(item.id)]: details,
       }))
     } catch (loadError) {
+      if (requestId !== likeRequestIdRef.current) return
       setLikesError(loadError instanceof Error ? loadError.message : 'Failed to load liker details')
     } finally {
-      setIsLoadingLikes(false)
+      if (requestId === likeRequestIdRef.current) setIsLoadingLikes(false)
     }
   }
 
   async function handleRetryItem(item: RecentlyLikedItem) {
+    const requestId = ++likeRequestIdRef.current
     setLikesError(null)
     setIsLoadingLikes(true)
 
     try {
-      const refreshedItems = await onRetry()
-      const refreshedItem = refreshedItems.find((candidate) => candidate.id === item.id)
-      if (!refreshedItem) {
-        throw new Error('Could not refresh this item from recent notifications.')
-      }
+      const details = await onLoadItemLikes(item)
+      if (requestId !== likeRequestIdRef.current) return
 
-      const details = await onLoadItemLikes(refreshedItem)
       setLoadedLikes((previous) => ({
         ...previous,
         [String(item.id)]: details,
       }))
     } catch (loadError) {
+      if (requestId !== likeRequestIdRef.current) return
       setLikesError(loadError instanceof Error ? loadError.message : 'Failed to load liker details')
     } finally {
-      setIsLoadingLikes(false)
+      if (requestId === likeRequestIdRef.current) setIsLoadingLikes(false)
     }
   }
 
@@ -174,7 +150,7 @@ export function LikedItemsModal({
             <button
               className="likes-back-button"
               type="button"
-              onClick={() => setSelectedItemId(null)}
+              onClick={returnToItemList}
               aria-label="Back to recently liked items"
             >
               &#8592;
@@ -211,6 +187,9 @@ export function LikedItemsModal({
                       ? formatPrice(selectedItem.price.amount, selectedItem.price.currency_code)
                       : 'Price unavailable'}
                   </span>
+                  {selectedItem.item_details_unavailable && (
+                    <span>Full item details could not be loaded</span>
+                  )}
                 </div>
               </div>
 
@@ -352,6 +331,7 @@ export function LikedItemsModal({
                         <div className="liked-item-activity">
                           <span>{item.likes.length} {item.likes.length === 1 ? 'like' : 'likes'}</span>
                           <span>Latest: {formatDate(latestLikeDate)}</span>
+                          {item.item_details_unavailable && <span>Item details unavailable</span>}
                         </div>
                       </div>
                     </article>

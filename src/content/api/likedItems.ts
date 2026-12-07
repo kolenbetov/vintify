@@ -1,42 +1,21 @@
 import { getCookie } from './auth'
 import { getItem } from './itemsActions'
-import { getConversation, type InboxConversation } from './conversations'
-import type { LikedByUser, LikePriceProposal, RecentlyLikedItem } from '../LikedItemsModal'
+import { getConversation } from './conversations'
+import { VINTED_NOTIFICATIONS_URL, VINTED_WEB_ORIGIN } from './urls'
+import type { InboxConversation } from '../types/conversations'
+import type {
+  FeedbackSummaryResponse,
+  ItemDetails,
+  LikeConversationResponse,
+  LikeNotification,
+  LikePriceProposal,
+  LikedByUser,
+  NotificationsResponse,
+  RecentlyLikedItem,
+} from '../types/likedItems'
 
-const MAX_RECENT_LIKES = 10
-
-type LikeNotification = {
-  id?: string | number
-  entry_type?: string | number
-  subject_id?: string | number
-  user_id?: string | number
-  updated_at?: string
-  link?: string
-  body?: string
-  small_photo_url?: string
-  photo?: {
-    url?: string
-  }
-}
-
-type NotificationsResponse = {
-  notifications?: LikeNotification[]
-  pagination?: {
-    total_pages?: number
-  }
-}
-
-type ItemDetails = {
-  title?: string
-  price?: {
-    amount?: string | number
-    currency_code?: string
-  }
-  photos?: Array<{
-    url?: string
-    is_main?: boolean
-  }>
-}
+const MAX_RECENT_LIKE_NOTIFICATIONS = 10
+const FEEDBACK_SUMMARY_URL = 'https://core.vinted.pl/api/v2/user_feedbacks/summary'
 
 function getLikerName(body?: string) {
   if (!body) return 'Vinted user'
@@ -57,6 +36,30 @@ function getLikerId(link?: string) {
   return params.get('user_id') ?? params.get('offering_id')
 }
 
+function getNotificationItemId(notification: LikeNotification) {
+  if (notification.subject_id != null) return String(notification.subject_id)
+  if (!notification.link) return null
+
+  try {
+    const url = new URL(notification.link, VINTED_WEB_ORIGIN)
+    return url.searchParams.get('item_id') ?? url.pathname.match(/\/items\/(\d+)/)?.[1] ?? null
+  } catch {
+    return notification.link.match(/\/items\/(\d+)/)?.[1] ?? null
+  }
+}
+
+function isLikeNotification(notification: LikeNotification) {
+  const link = notification.link ?? ''
+  const body = (notification.body ?? '').toLowerCase()
+
+  return Boolean(getNotificationItemId(notification)) && (
+    String(notification.entry_type) === '20' ||
+    /\/want_it(?:\/|\?|$)/i.test(link) ||
+    body.includes('do swoich ulubionych') ||
+    /added .+ to (?:their|his|her) favorites/.test(body)
+  )
+}
+
 function getItemFromResponse(response: unknown): ItemDetails {
   if (!response || typeof response !== 'object') return {}
 
@@ -71,7 +74,6 @@ function parseLastMessageOffer(conversation?: InboxConversation) {
   if (
     !lastMessage ||
     !content ||
-    String(lastMessage.sender_id) !== '0' ||
     lastMessage.message_type !== 'legacy_last_message'
   ) {
     return { sellerProposal: null, buyerProposal: null }
@@ -109,13 +111,14 @@ function parseLastMessageOffer(conversation?: InboxConversation) {
 export async function buildRecentlyLikedItems(
   notifications: LikeNotification[],
 ): Promise<RecentlyLikedItem[]> {
-  const itemNotifications = notifications.filter(
-    (notification) => String(notification.entry_type) === '20' && notification.subject_id != null,
-  ).slice(0, MAX_RECENT_LIKES)
+  const itemNotifications = notifications
+    .filter(isLikeNotification)
+    .slice(0, MAX_RECENT_LIKE_NOTIFICATIONS)
   const notificationsByItem = new Map<string, LikeNotification[]>()
 
   for (const notification of itemNotifications) {
-    const itemId = String(notification.subject_id)
+    const itemId = getNotificationItemId(notification)
+    if (!itemId) continue
     const itemLikes = notificationsByItem.get(itemId) ?? []
     itemLikes.push(notification)
     notificationsByItem.set(itemId, itemLikes)
@@ -123,9 +126,15 @@ export async function buildRecentlyLikedItems(
 
   const results = await Promise.all(
     Array.from(notificationsByItem.entries()).map(async ([itemId, likes]) => {
-      const itemDetails = await getItem(itemId)
-        .then(getItemFromResponse)
-        .catch((): ItemDetails => ({}))
+      const { itemDetails, itemDetailsUnavailable } = await getItem(itemId)
+        .then((response) => ({
+          itemDetails: getItemFromResponse(response),
+          itemDetailsUnavailable: false,
+        }))
+        .catch(() => ({
+          itemDetails: {} as ItemDetails,
+          itemDetailsUnavailable: true,
+        }))
 
       const sortedLikes = [...likes].sort((a, b) =>
         new Date(b.updated_at ?? 0).getTime() - new Date(a.updated_at ?? 0).getTime(),
@@ -139,6 +148,7 @@ export async function buildRecentlyLikedItems(
         id: itemId,
         title: itemDetails.title ?? `Item ${itemId}`,
         photo_url: primaryPhoto,
+        item_details_unavailable: itemDetailsUnavailable,
         price: itemDetails.price?.amount != null
           ? {
               amount: itemDetails.price.amount,
@@ -168,34 +178,10 @@ export async function buildRecentlyLikedItems(
   })
 }
 
-type ConversationUserDetails = {
-  id?: string | number
-  login_name?: string
-  location_description?: string
-  last_logged_in_at?: string
-  photo?: {
-    url?: string
-  }
-}
-
-type LikeConversationResponse = {
-  messages?: unknown[]
-  opposite_users?: Array<{
-    data?: ConversationUserDetails
-  }>
-}
-
-type FeedbackSummaryResponse = {
-  user_feedback_summary?: {
-    feedback_rating?: string | number | null
-    feedback_count?: number
-  } | null
-}
-
 async function fetchUserFeedbackSummary(userId: string): Promise<FeedbackSummaryResponse> {
   const anonId = getCookie('anon_id')
   const response = await fetch(
-    `https://core.vinted.pl/api/v2/user_feedbacks/summary?user_id=${encodeURIComponent(userId)}`,
+    `${FEEDBACK_SUMMARY_URL}?user_id=${encodeURIComponent(userId)}`,
     {
       method: 'GET',
       credentials: 'include',
@@ -296,22 +282,18 @@ export async function fetchLikedUserDetails(
 async function fetchNotificationsPage(page: number, perPage: number) {
   const anonId = getCookie('anon_id')
 
-  if (!anonId) {
-    throw new Error('Missing anon_id for notifications retrieval')
-  }
-
   const query = new URLSearchParams({
     page: String(page),
     per_page: String(perPage),
   })
   const response = await fetch(
-    `https://api.vinted.pl/inbox-notifications/v1/notifications?${query}`,
+    `${VINTED_NOTIFICATIONS_URL}?${query}`,
     {
       method: 'GET',
       credentials: 'include',
       headers: {
         Accept: 'application/json, text/plain, */*',
-        'x-anon-id': anonId,
+        ...(anonId ? { 'x-anon-id': anonId } : {}),
       },
     },
   )
@@ -325,7 +307,7 @@ async function fetchNotificationsPage(page: number, perPage: number) {
 }
 
 export async function fetchRecentlyLikedItems() {
-  const response = await fetchNotificationsPage(1, MAX_RECENT_LIKES)
+  const response = await fetchNotificationsPage(1, MAX_RECENT_LIKE_NOTIFICATIONS)
   const notifications = Array.isArray(response.notifications) ? response.notifications : []
 
   return buildRecentlyLikedItems(notifications)
