@@ -113,6 +113,21 @@ export async function getConversation(conversationId: string) {
   return (await response.json()) as ConversationDetails
 }
 
+export async function deleteConversation(conversationId: string) {
+  const response = await fetch(`${CONVERSATIONS_URL}/${encodeURIComponent(conversationId)}`, {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: getMessagingHeaders(),
+  })
+
+  if (!response.ok) {
+    const errorText = await response.text()
+    throw new Error(`Delete conversation failed: ${response.status}, ${errorText}`)
+  }
+
+  return response.json()
+}
+
 export async function sendConversationReply(
   conversationId: string,
   payload: Record<string, unknown>,
