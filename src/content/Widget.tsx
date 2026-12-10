@@ -8,6 +8,8 @@ import { DeleteModal } from './relist/DeleteModal'
 import { RelistModal } from './relist/RelistModal'
 import { SoldItemsModal, type SoldItem } from './SoldItemsModal'
 import { LikedItemsModal } from './LikedItemsModal'
+import { ConversationDeleteModal } from './ConversationDeleteModal'
+import { injectConversationCheckboxes } from './inbox/injectConversationCheckboxes'
 import {
   defaultRelistOptions,
   relistItem,
@@ -17,15 +19,18 @@ import {
 import { clampPhotoEditValue, photoEditLimits } from './features/relist/editLimits'
 import { deleteDraft, deleteItem, fetchSoldItems } from './api/itemsActions'
 import { fetchLikedUserDetails, fetchRecentlyLikedItems } from './api/likedItems'
-import { getInbox } from './api/conversations'
+import { deleteConversation, getInbox } from './api/conversations'
 import type { LikedByUser, RecentlyLikedItem } from './types/likedItems'
+import { isOnInboxPage } from './utils/pageContext'
 
 export default function Widget() {
   const [isOpen, setIsOpen] = useState(false)
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set())
+  const [selectedConversationIds, setSelectedConversationIds] = useState<Set<string>>(new Set())
   const [deleteTarget, setDeleteTarget] = useState<'listing' | 'draft'>('listing')
   const [isRelisting, setIsRelisting] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isDeletingConversations, setIsDeletingConversations] = useState(false)
   const [isFetchingSoldItems, setIsFetchingSoldItems] = useState(false)
   const [isSoldItemsModalOpen, setIsSoldItemsModalOpen] = useState(false)
   const [isLikedItemsModalOpen, setIsLikedItemsModalOpen] = useState(false)
@@ -35,13 +40,30 @@ export default function Widget() {
   const [likedItems, setLikedItems] = useState<RecentlyLikedItem[]>([])
   const [isRelistModalOpen, setIsRelistModalOpen] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const [isConversationDeleteModalOpen, setIsConversationDeleteModalOpen] = useState(false)
   const [relistOptions, setRelistOptions] = useState<RelistOptions>(defaultRelistOptions)
 
   useRouteChange()
   const onProfilePage = isOnProfilePage()
+  const onInboxPage = isOnInboxPage()
 
   const relistEnabled = onProfilePage && selectedItemIds.size > 0
   const deleteEnabled = onProfilePage && selectedItemIds.size > 0
+  const deleteConversationsEnabled = onInboxPage && selectedConversationIds.size > 0
+
+  useEffect(() => {
+    const clearSelection = () => {
+      setSelectedConversationIds(new Set())
+      document
+        .querySelectorAll<HTMLInputElement>('.vtk-checkbox[data-conversation-id]')
+        .forEach((checkbox) => {
+          checkbox.checked = false
+        })
+    }
+    window.addEventListener('locationchange', clearSelection)
+
+    return () => window.removeEventListener('locationchange', clearSelection)
+  }, [])
 
   useEffect(() => {
     if (!onProfilePage) {
@@ -59,6 +81,24 @@ export default function Widget() {
 
     return cleanup
   }, [onProfilePage])
+
+  useEffect(() => {
+    if (!onInboxPage) return
+
+    const cleanup = injectConversationCheckboxes((conversationId, selected) => {
+      setSelectedConversationIds((previous) => {
+        const next = new Set(previous)
+        if (selected) {
+          next.add(conversationId)
+        } else {
+          next.delete(conversationId)
+        }
+        return next
+      })
+    })
+
+    return cleanup
+  }, [onInboxPage])
 
   function handleRelistOptionToggle(option: RelistBooleanOption) {
     setRelistOptions((prev) => ({
@@ -138,11 +178,50 @@ export default function Widget() {
       } else {
         await deleteItem(itemId)
       }
-
       setSelectedItemIds(new Set())
       window.location.reload()
     } finally {
       setIsDeleting(false)
+    }
+  }
+
+  async function handleConfirmDeleteConversations() {
+    if (!deleteConversationsEnabled) return
+
+    setIsDeletingConversations(true)
+    setIsConversationDeleteModalOpen(false)
+
+    try {
+      const conversationIds = Array.from(selectedConversationIds)
+      const failures: Array<{ conversationId: string; error: unknown }> = []
+      const concurrencyLimit = 3
+
+      for (let index = 0; index < conversationIds.length; index += concurrencyLimit) {
+        const batch = conversationIds.slice(index, index + concurrencyLimit)
+        const results = await Promise.allSettled(
+          batch.map((conversationId) => deleteConversation(conversationId)),
+        )
+
+        results.forEach((result, batchIndex) => {
+          if (result.status === 'rejected') {
+            failures.push({
+              conversationId: batch[batchIndex],
+              error: result.reason,
+            })
+          }
+        })
+      }
+
+      setSelectedConversationIds(new Set())
+      if (failures.length > 0) {
+        console.error('Some conversations could not be deleted:', failures)
+        const failedIds = failures.map(({ conversationId }) => conversationId).join('\n')
+        window.alert(`Could not delete these conversations:\n${failedIds}\n\nThe inbox will refresh.`)
+      }
+
+      window.location.reload()
+    } finally {
+      setIsDeletingConversations(false)
     }
   }
 
@@ -279,6 +358,16 @@ export default function Widget() {
               </button>
             </div>
             <div className="menu-group">
+              <div className="menu-group-label">Inbox</div>
+              <button
+                className="menu-item"
+                onClick={() => setIsConversationDeleteModalOpen(true)}
+                disabled={!deleteConversationsEnabled || isDeletingConversations}
+              >
+                Delete conversations
+              </button>
+            </div>
+            <div className="menu-group">
               <div className="menu-group-label">{groupLabels.reports}</div>
               <button
                 className="menu-item"
@@ -319,6 +408,13 @@ export default function Widget() {
         onConfirm={handleConfirmDelete}
       />
 
+      <ConversationDeleteModal
+        isOpen={isConversationDeleteModalOpen}
+        conversationCount={selectedConversationIds.size}
+        onClose={() => setIsConversationDeleteModalOpen(false)}
+        onConfirm={handleConfirmDeleteConversations}
+      />
+
       <SoldItemsModal
         isOpen={isSoldItemsModalOpen}
         isLoading={isFetchingSoldItems}
@@ -336,7 +432,7 @@ export default function Widget() {
         onLoadItemLikes={handleLoadItemLikes}
       />
 
-      {(isRelisting || isDeleting) && (
+      {(isRelisting || isDeleting || isDeletingConversations) && (
         <div className="loading-overlay">
           <div className="spinner" />
         </div>
