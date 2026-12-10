@@ -6,9 +6,9 @@ import type {
   SendFirstMessageToLikedItemInput,
 } from '../types/conversations'
 import type { LikeNotification } from '../types/likedItems'
-import { VINTED_NOTIFICATIONS_URL, VINTED_WEB_ORIGIN } from './urls'
+import { VINTED_API_ORIGIN, VINTED_NOTIFICATIONS_URL, VINTED_WEB_ORIGIN } from './urls'
 
-const MESSAGING_BASE_URL = 'https://api.vinted.pl/messaging/main'
+const MESSAGING_BASE_URL = `${VINTED_API_ORIGIN}/messaging/main`
 const INBOX_URL = `${MESSAGING_BASE_URL}/inbox`
 const INQUIRIES_URL = `${MESSAGING_BASE_URL}/inquiries`
 const CONVERSATIONS_URL = `${MESSAGING_BASE_URL}/conversations`
@@ -113,7 +113,7 @@ export async function getConversation(conversationId: string) {
   return (await response.json()) as ConversationDetails
 }
 
-export async function deleteConversation(conversationId: string) {
+export async function deleteConversation(conversationId: string): Promise<void> {
   const response = await fetch(`${CONVERSATIONS_URL}/${encodeURIComponent(conversationId)}`, {
     method: 'DELETE',
     credentials: 'include',
@@ -124,8 +124,6 @@ export async function deleteConversation(conversationId: string) {
     const errorText = await response.text()
     throw new Error(`Delete conversation failed: ${response.status}, ${errorText}`)
   }
-
-  return response.json()
 }
 
 export async function sendConversationReply(

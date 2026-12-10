@@ -52,7 +52,14 @@ export default function Widget() {
   const deleteConversationsEnabled = onInboxPage && selectedConversationIds.size > 0
 
   useEffect(() => {
-    const clearSelection = () => setSelectedConversationIds(new Set())
+    const clearSelection = () => {
+      setSelectedConversationIds(new Set())
+      document
+        .querySelectorAll<HTMLInputElement>('.vtk-checkbox[data-conversation-id]')
+        .forEach((checkbox) => {
+          checkbox.checked = false
+        })
+    }
     window.addEventListener('locationchange', clearSelection)
 
     return () => window.removeEventListener('locationchange', clearSelection)
@@ -185,15 +192,34 @@ export default function Widget() {
     setIsConversationDeleteModalOpen(false)
 
     try {
-      await Promise.all(Array.from(selectedConversationIds, (conversationId) =>
-        deleteConversation(conversationId),
-      ))
+      const conversationIds = Array.from(selectedConversationIds)
+      const failures: Array<{ conversationId: string; error: unknown }> = []
+      const concurrencyLimit = 3
+
+      for (let index = 0; index < conversationIds.length; index += concurrencyLimit) {
+        const batch = conversationIds.slice(index, index + concurrencyLimit)
+        const results = await Promise.allSettled(
+          batch.map((conversationId) => deleteConversation(conversationId)),
+        )
+
+        results.forEach((result, batchIndex) => {
+          if (result.status === 'rejected') {
+            failures.push({
+              conversationId: batch[batchIndex],
+              error: result.reason,
+            })
+          }
+        })
+      }
 
       setSelectedConversationIds(new Set())
+      if (failures.length > 0) {
+        console.error('Some conversations could not be deleted:', failures)
+        const failedIds = failures.map(({ conversationId }) => conversationId).join('\n')
+        window.alert(`Could not delete these conversations:\n${failedIds}\n\nThe inbox will refresh.`)
+      }
+
       window.location.reload()
-    } catch (error) {
-      console.error('Delete conversations request failed:', error)
-      window.alert(error instanceof Error ? error.message : 'Delete conversations request failed')
     } finally {
       setIsDeletingConversations(false)
     }
